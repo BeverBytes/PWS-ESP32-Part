@@ -231,6 +231,87 @@ void prepareJulia(const uint8_t* data, uint16_t length) {
     runJulia(complexPoints, c, pointCount);
 }
 
+const uint8_t MERGESORT_MAX_VALUES = 255; // 2 + 4 * 255 = 1022 <= 1023 payload bytes
+
+// Merge the two sorted ranges arr[left, mid) and arr[mid, right) using tmp as scratch space
+void mergeHalves(int32_t* arr, int32_t* tmp, uint16_t left, uint16_t mid, uint16_t right) {
+    uint16_t i = left;
+    uint16_t j = mid;
+    uint16_t k = left;
+
+    while (i < mid && j < right) {
+        if (arr[i] <= arr[j]) {
+            tmp[k++] = arr[i++];
+        } else {
+            tmp[k++] = arr[j++];
+        }
+    }
+    while (i < mid) {
+        tmp[k++] = arr[i++];
+    }
+    while (j < right) {
+        tmp[k++] = arr[j++];
+    }
+    for (k = left; k < right; k++) {
+        arr[k] = tmp[k];
+    }
+}
+
+// Recursively sort arr[left, right)
+void mergeSort(int32_t* arr, int32_t* tmp, uint16_t left, uint16_t right) {
+    if (right - left < 2) {
+        return;
+    }
+    uint16_t mid = left + (right - left) / 2;
+    mergeSort(arr, tmp, left, mid);
+    mergeSort(arr, tmp, mid, right);
+    mergeHalves(arr, tmp, left, mid, right);
+}
+
+void sendMergeSortResults(const int32_t* values, const uint8_t count) {
+    JaevanProtocol jaevan;
+    JaevanPacket p;
+    p.sync1 = SYNC1;
+    p.sync2 = SYNC2;
+    p.destination = JaevanProtocol::Direction::toUSB;
+    p.command = MergeSortCommand;
+    p.dataLength = 2 + 4 * count;
+    p.data[0] = 0xBA;
+    p.data[1] = count;
+    for (uint8_t i = 0; i < count; i++) {
+        uint32_t v = (uint32_t)values[i];
+        p.data[2 + 4 * i] = (v >> 24) & 0xFF;
+        p.data[3 + 4 * i] = (v >> 16) & 0xFF;
+        p.data[4 + 4 * i] = (v >> 8) & 0xFF;
+        p.data[5 + 4 * i] = v & 0xFF;
+    }
+    Checksum CK = jaevan.calculateChecksumPacket(p);
+    p.checksumA = CK.A;
+    p.checksumB = CK.B;
+    sendPacket(p);
+}
+
+void runMergeSort(const uint8_t* data, uint16_t length) {
+    uint8_t count = data[1];
+    if (length < (uint16_t)(2 + 4 * (uint16_t)count)) {
+        return; // Payload shorter than announced, ignore
+    }
+
+    int32_t values[MERGESORT_MAX_VALUES];
+    int32_t scratch[MERGESORT_MAX_VALUES];
+
+    for (uint8_t i = 0; i < count; i++) {
+        uint32_t v = ((uint32_t)data[2 + 4 * i] << 24) |
+                     ((uint32_t)data[3 + 4 * i] << 16) |
+                     ((uint32_t)data[4 + 4 * i] << 8) |
+                     (uint32_t)data[5 + 4 * i];
+        values[i] = (int32_t)v;
+    }
+
+    mergeSort(values, scratch, 0, count);
+    sendMergeSortResults(values, count);
+}
+
 void handlePacket(const JaevanPacket& p) {
     if (p.command == MandelbrotCommand) {
         if (p.data[0] == 0xB9) {
@@ -260,7 +341,10 @@ void handlePacket(const JaevanPacket& p) {
         if (p.data[0] == 0xD1) {
             runFlopBench(p.data, p.dataLength);
         }
-
+    } else if (p.command == MergeSortCommand) {
+        if (p.data[0] == 0xE1) {
+            runMergeSort(p.data, p.dataLength);
+        }
     }
     return;
 }

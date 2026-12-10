@@ -12,6 +12,8 @@ const uint8_t GRdiagCommand = 0x02;
 const uint8_t ESPdiagCommand = 0x03;
 const uint8_t MandelbrotCommand = 0x04;
 const uint8_t JuliaCommand = 0x05;
+const uint8_t FlopBenchCommand = 0x06;
+const uint8_t MergeSortCommand = 0x07;
 
 #pragma pack(push, 1)
 struct JaevanPacket {
@@ -68,6 +70,10 @@ class JaevanProtocol {
 //         0x01: data
 //         0x02: diagnostic GR
 //         0x03: diagnostic ESP32
+//         0x04: Mandelbrot
+//         0x05: Julia
+//         0x06: FLOP benchmark
+//         0x07: merge sort (request 0xE1, response 0xBA)
 //     Data Length (2 bytes): Length of the data payload
 //     Data Payload (up to 1023 bytes): Actual data being transmitted
 //     Checksum (2 bytes): Checksum for error detection

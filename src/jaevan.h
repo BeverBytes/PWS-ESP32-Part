@@ -12,6 +12,7 @@ const uint8_t GRdiagCommand = 0x02;
 const uint8_t ESPdiagCommand = 0x03;
 const uint8_t MandelbrotCommand = 0x04;
 const uint8_t JuliaCommand = 0x05;
+const uint8_t FlopBenchCommand = 0x06;
 
 #pragma pack(push, 1)
 struct JaevanPacket {
